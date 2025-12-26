@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Buzdolabım - Akıllı Liste</title>
+    <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+    
+    <style>
+        /* --- GENEL TASARIM --- */
+        body { margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background-color: #000; display: flex; justify-content: center; height: 100vh; overflow: hidden; -webkit-tap-highlight-color: transparent; }
+        .app-wrapper { width: 100%; max-width: 400px; height: 100%; position: relative; overflow: hidden; background: #f2f2f7; display: flex; flex-direction: column; }
+        
+        /* GİRİŞ EKRANI */
+        #login-screen { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: linear-gradient(135deg, #007aff 0%, #00c6ff 100%); z-index: 2000; display: flex; flex-direction: column; justify-content: center; align-items: center; color: white; transition: transform 0.6s cubic-bezier(0.68, -0.55, 0.27, 1.55); }
+        .login-logo { font-size: 80px; margin-bottom: 20px; text-shadow: 0 5px 15px rgba(0,0,0,0.2); }
+        .login-title { font-size: 32px; font-weight: 800; margin-bottom: 10px; }
+        .login-desc { font-size: 16px; opacity: 0.9; margin-bottom: 30px; font-weight: 500; }
+        .login-btn { background: white; color: #007aff; border: none; padding: 15px; width: 80%; border-radius: 30px; font-size: 16px; font-weight: bold; cursor: pointer; margin-bottom: 10px; }
+        .qr-btn { background: rgba(255,255,255,0.25); border: 2px solid white; color: white; padding: 12px; width: 80%; border-radius: 30px; font-size: 16px; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 10px; }
+        .create-qr-link { color: rgba(255,255,255,0.8); font-size: 13px; text-decoration: underline; margin-top: 10px; cursor: pointer; padding: 10px; }
+
+        /* HEADER */
+        .header { background: white; padding: 20px; padding-top: 40px; border-bottom: 1px solid #e5e5ea; display: flex; justify-content: space-between; align-items: center; }
+        .header h1 { margin: 0; font-size: 20px; color: #000; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 200px; }
+        .header-subtitle { font-size: 10px; color: #8e8e93; font-weight: 600; text-transform: uppercase; margin-bottom: 2px; }
+        .icon-btn { background: none; border: none; font-size: 24px; cursor: pointer; color: #007aff; width: 35px; height: 35px; display: flex; align-items: center; justify-content: center; }
+        .add-btn { font-size: 30px; font-weight: 300; }
+        .logout-btn { font-size: 12px; color: #ff3b30; cursor: pointer; font-weight: bold; margin-right: 10px;}
+
+        /* İÇERİK */
+        .content { flex: 1; overflow-y: auto; padding: 15px; background-color: #f2f2f7; position: relative; }
+        .card { background: white; border-radius: 12px; padding: 16px; margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; box-shadow: 0 2px 5px rgba(0,0,0,0.03); }
+        .emoji { font-size: 32px; margin-right: 15px; }
+        .info h3 { margin: 0; font-size: 16px; font-weight: 600; color: #1c1c1e; }
+        .info p { margin: 4px 0 0 0; font-size: 13px; color: #8e8e93; }
+        .status-red { color: #ff3b30 !important; font-weight: bold; }
+        .status-orange { color: #ff9500 !important; font-weight: bold; }
+        .status-green { color: #34c759 !important; font-weight: 500; }
+        
+        /* ALIŞVERİŞ LİSTESİ */
+        .shopping-item { background: white; padding: 12px; border-bottom: 1px solid #f2f2f7; display: flex; justify-content: space-between; align-items: center; }
+        .shopping-item:last-child { border-bottom: none; }
+        .shopping-input-container { display: flex; gap: 10px; margin-bottom: 15px; }
+        .shopping-input { flex: 1; padding: 10px; border: 1px solid #e5e5ea; border-radius: 10px; outline: none; }
+        .shopping-add-btn { background: #007aff; color: white; border: none; padding: 0 15px; border-radius: 10px; font-weight: bold; cursor: pointer; }
+        .ai-add-btn { background: #e1f5fe; color: #007aff; border: none; padding: 6px 12px; border-radius: 15px; font-size: 12px; font-weight: bold; cursor: pointer; transition: 0.2s; }
+        .ai-add-btn:active { background: #007aff; color: white; }
+        .delete-icon { color: #ff3b30; font-size: 18px; cursor: pointer; padding: 5px; }
+
+        /* TAB BAR */
+        .tab-bar { background: white; border-top: 1px solid #d1d1d6; display: flex; padding-bottom: 20px; padding-top: 10px; }
+        .tab-btn { flex: 1; border: none; background: none; display: flex; flex-direction: column; align-items: center; color: #8e8e93; cursor: pointer; font-size: 10px; font-weight: 600; }
+        .tab-btn.active { color: #007aff; }
+
+        /* MODAL */
+        .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); z-index: 3000; justify-content: center; align-items: center; }
+        .modal { background: white; width: 85%; max-width: 320px; padding: 25px; border-radius: 20px; text-align: center; box-shadow: 0 10px 25px rgba(0,0,0,0.2); }
+        .modal input, .modal select { width: 100%; padding: 12px; margin-bottom: 12px; border: 1px solid #e5e5ea; border-radius: 10px; font-size: 16px; box-sizing: border-box; background: #fff; }
+        .modal button { width: 100%; padding: 12px; border: none; border-radius: 10px; font-size: 16px; font-weight: 600; cursor: pointer; margin-top: 5px; }
+        .btn-primary { background: #007aff; color: white; }
+        .btn-secondary { background: #f2f2f7; color: #000; margin-top: 10px !important; }
+
+        /* DİĞER */
+        #qr-reader-container { display: none; position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: #000; z-index: 2001; flex-direction: column; align-items: center; justify-content: center; }
+        #qr-reader { width: 100%; max-width: 350px; }
+        #generated-qr-img { width: 200px; height: 200px; margin: 20px auto; display: none; border: 5px solid white; border-radius: 10px; }
+        .btn-download { background: #34c759; color: white; text-decoration: none; padding: 10px 20px; border-radius: 20px; font-size: 14px; font-weight: bold; display: none; margin: 0 auto; width: fit-content; text-align: center; }
+        .hidden { display: none !important; }
+        .section-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; margin-top: 20px; }
+        .section-header h3 { margin: 0; color: #8e8e93; font-size: 13px; letter-spacing: 0.5px; }
+        .btn-small-refresh { background: #e1f5fe; color: #007aff; border: none; padding: 6px 12px; border-radius: 15px; font-size: 12px; font-weight: bold; cursor: pointer; }
+        .loading-spinner { border: 4px solid #f3f3f3; border-top: 4px solid #007aff; border-radius: 50%; width: 30px; height: 30px; animation: spin 1s linear infinite; margin: 20px auto; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+
+<div class="app-wrapper">
+    <div id="login-screen">
+        <div class="login-logo">🧊</div>
+        <div class="login-title">Buzdolabım</div>
+        <div class="login-desc">Akıllı Buzdolabı Asistanı</div>
+        <button class="login-btn" onclick="varsayilanGiris()">Giriş Yap (Evim)</button>
+        <button class="qr-btn" onclick="qrKamerayiAc()">📸 Başka Dolap Tara</button>
+        <div class="create-qr-link" onclick="modalAc('modal-create-qr')">Yeni Buzdolabı Oluştur (QR)</div>
+    </div>
+
+    <div id="qr-reader-container">
+        <h3 style="color:white; margin-bottom:20px;">QR Kodu Okutun</h3>
+        <div id="qr-reader"></div>
+        <button class="close-camera-btn" onclick="qrKamerayiKapat()">İptal</button>
+    </div>
+
+    <div class="header">
+        <div>
+            <div class="header-subtitle">SEÇİLİ DOLAP</div>
+            <h1 id="header-title">Evim</h1>
+        </div>
+        <div style="display:flex; align-items:center;">
+            <span class="logout-btn" onclick="cikisYap()">Çıkış</span>
+            <button class="icon-btn add-btn" onclick="modalAc('modal-add')">+</button>
+        </div>
+    </div>
+
+    <div class="content">
+        <div id="view-inventory"><div id="list-container"></div></div>
+
+        <div id="view-recipes" class="hidden">
+            <div class="section-header"><h3>YAPAY ZEKA ŞEF 🤖</h3><button class="btn-small-refresh" onclick="aiBaslat(true)">Yenile 🔄</button></div>
+            <div id="loading-recipes" class="hidden" style="text-align:center;color:#8e8e93;"><div class="loading-spinner"></div><p>Şef düşünüyor...</p></div>
+            <div id="recipe-container"></div>
+        </div>
+
+        <div id="view-shopping" class="hidden">
+            <div class="section-header" style="margin-top:0;"><h3>ALINACAKLAR LİSTESİ</h3></div>
+            
+            <div class="shopping-input-container">
+                <input type="text" id="manual-shopping-input" class="shopping-input" placeholder="Ürün ekle (Örn: Ekmek)">
+                <button class="shopping-add-btn" onclick="manuelAlisverisEkle()">EKLE</button>
+            </div>
+
+            <div style="background:white; border-radius:15px; border:1px solid #e5e5ea; overflow:hidden;">
+                <div id="my-shopping-list-container">
+                    <p style="text-align:center; color:#ccc; font-size:13px; padding:15px;">Listeniz boş.</p>
+                </div>
+            </div>
+
+            <div class="section-header">
+                <h3>YAPAY ZEKA ÖNERİLERİ</h3>
+                <button class="btn-small-refresh" onclick="aiAlisverisBaslat(true)">Yenile 🔄</button>
+            </div>
+            
+            <div id="loading-shopping" class="hidden" style="text-align:center;color:#8e8e93;"><div class="loading-spinner"></div><small>Eksikler taranıyor...</small></div>
+            
+            <div style="background:white; border-radius:15px; border:1px solid #e5e5ea; overflow:hidden;">
+                <div id="shopping-container">
+                    <p style="text-align:center; color:#ccc; font-size:13px; padding:15px;">Öneri yok.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="tab-bar">
+        <button class="tab-btn active" onclick="sekmeDegis('inventory', this)"><span>📦</span>Dolabım</button>
+        <button class="tab-btn" onclick="sekmeDegis('recipes', this)"><span>👨‍🍳</span>Tarifler</button>
+        <button class="tab-btn" onclick="sekmeDegis('shopping', this)"><span>🛒</span>Alışveriş</button>
+    </div>
+</div>
+
+<div id="modal-add" class="modal-overlay">
+    <div class="modal">
+        <h3>Yeni Ürün Ekle</h3>
+        <input type="text" id="input-name" placeholder="Ürün Adı">
+        <select id="input-category" onchange="rafOmruHesapla()">
+            <option value="📦" data-desc="">Kategori Seçiniz</option>
+            <option value="🍎" data-desc="Meyve (5-7 Gün)">Meyve</option>
+            <option value="🥦" data-desc="Sebze (3-5 Gün)">Sebze</option>
+            <option value="🥛" data-desc="Süt / Kahvaltılık (7 Gün)">Süt / Kahvaltılık</option>
+            <option value="🥩" data-desc="Et / Tavuk / Balık (2-3 Gün)">Et / Tavuk / Balık</option>
+            <option value="🥤" data-desc="İçecek (Uzun Ömürlü)">İçecek (Su/Meyve Suyu)</option>
+            <option value="🫧" data-desc="Gazlı İçecek (Asidi Kaçar: 2 Gün)">Gazlı İçecek</option>
+            <option value="❄️" data-desc="Dondurulmuş (6 Ay)">Dondurulmuş Ürün</option>
+        </select>
+        <p id="shelf-life-info" style="font-size:11px; color:#ff9500; margin-top:-10px; margin-bottom:10px; display:none;"></p>
+        <input type="date" id="input-date">
+        <button class="btn-primary" onclick="urunKaydet()">Kaydet</button>
+        <button class="btn-secondary" onclick="modalKapat('modal-add')">İptal</button>
+    </div>
+</div>
+
+<div id="modal-create-qr" class="modal-overlay">
+    <div class="modal">
+        <h3>Buzdolabı Oluştur</h3>
+        <input type="text" id="fridge-name" placeholder="Dolap İsmi">
+        <button class="btn-primary" onclick="qrKodUret()">QR Kod Oluştur ✨</button>
+        <img id="generated-qr-img" src="" alt="QR Kod">
+        <a id="download-link" class="btn-download" href="#" target="_blank" download="buzdolabi-qr.png">Resmi Kaydet 📥</a>
+        <button class="btn-secondary" onclick="modalKapat('modal-create-qr')">Kapat</button>
+    </div>
+</div>
+
+<script>
+    // --- GLOBAL DEĞİŞKENLER ---
+    let urunler = [];
+    let alisverisListesi = [];
+    let html5QrcodeScanner = null;
+    let currentFridgeId = 'default';
+    let currentFridgeName = 'Evim';
+
+    window.onload = function() {
+        let lastId = localStorage.getItem('last_fridge_id_v6');
+        let lastName = localStorage.getItem('last_fridge_name_v6');
+        if(lastId && lastName) { girisYap(lastId, lastName); }
+    };
+
+    // --- RAF ÖMRÜ ---
+    function rafOmruHesapla() {
+        let select = document.getElementById('input-category');
+        let info = document.getElementById('shelf-life-info');
+        let desc = select.options[select.selectedIndex].getAttribute('data-desc');
+        if(desc) { info.style.display = 'block'; info.innerText = "ℹ️ " + desc; } else { info.style.display = 'none'; }
+    }
+
+    // --- GİRİŞ / ÇIKIŞ ---
+    function varsayilanGiris() { girisYap('default', 'Evim'); }
+    function girisYap(id, name) {
+        currentFridgeId = id;
+        currentFridgeName = name;
+        document.getElementById('header-title').innerText = currentFridgeName;
+        document.getElementById('login-screen').style.transform = "translateY(-100%)";
+        localStorage.setItem('last_fridge_id_v6', id);
+        localStorage.setItem('last_fridge_name_v6', name);
+        verileriYukle();
+    }
+    function cikisYap() {
+        document.getElementById('login-screen').style.transform = "translateY(0%)";
+        localStorage.removeItem('last_fridge_id_v6');
+    }
+
+    // --- VERİ YÖNETİMİ ---
+    function verileriYukle() {
+        let invData = localStorage.getItem('buzdolabi_data_v6_' + currentFridgeId);
+        if (invData) urunler = JSON.parse(invData);
+        else { urunler = []; if(currentFridgeId==='default') { urunler=[{id:1,ad:"Yumurta",tarih:"2025-05-20",emoji:"🥚"}]; verileriKaydet(); } }
+        
+        let shopData = localStorage.getItem('alisveris_data_v6_' + currentFridgeId);
+        if (shopData) alisverisListesi = JSON.parse(shopData);
+        else alisverisListesi = [];
+
+        listeyiGuncelle();
+        alisverisListesiGuncelle();
+    }
+
+    function verileriKaydet() {
+        localStorage.setItem('buzdolabi_data_v6_' + currentFridgeId, JSON.stringify(urunler));
+        localStorage.setItem('alisveris_data_v6_' + currentFridgeId, JSON.stringify(alisverisListesi));
+    }
+
+    // --- ALIŞVERİŞ LİSTESİ YÖNETİMİ ---
+    function manuelAlisverisEkle() {
+        let input = document.getElementById('manual-shopping-input');
+        let val = input.value.trim();
+        if(!val) return;
+        alisverisEkle(val);
+        input.value = "";
+    }
+
+    function alisverisEkle(urunAdi) {
+        // Büyük/küçük harf duyarlılığını kaldırmak için kontrol
+        if(alisverisListesi.some(i => i.text.toLowerCase() === urunAdi.toLowerCase())) return alert("Bu ürün zaten listede var.");
+        
+        alisverisListesi.push({ id: Date.now(), text: urunAdi });
+        verileriKaydet();
+        alisverisListesiGuncelle();
+        
+        // Listeye eklenince AI listesindeki o ürünü (varsa) kaldırmak için yeniden render
+        // Ancak AI listesi sunucudan geldiği için, o anki görünümü manipüle edebiliriz.
+        // Şimdilik listeyi yenilemiyoruz, bir sonraki AI sorgusunda çıkmayacak.
+    }
+
+    function alisverisSil(index) {
+        alisverisListesi.splice(index, 1);
+        verileriKaydet();
+        alisverisListesiGuncelle();
+    }
+
+    function alisverisListesiGuncelle() {
+        let div = document.getElementById('my-shopping-list-container');
+        div.innerHTML = "";
+        if(alisverisListesi.length === 0) { div.innerHTML = `<p style="text-align:center; color:#ccc; font-size:13px; padding:15px;">Alınacak bir şey yok.</p>`; return; }
+        alisverisListesi.forEach((item, index) => {
+            div.innerHTML += `<div class="shopping-item"><span style="font-weight:600;">${item.text}</span><span class="delete-icon" onclick="alisverisSil(${index})">×</span></div>`;
+        });
+    }
+
+    // --- STANDART FONKSİYONLAR ---
+    function modalAc(id) { document.getElementById(id).style.display = 'flex'; if(id=='modal-add') document.getElementById('input-date').valueAsDate=new Date(); }
+    function modalKapat(id) { document.getElementById(id).style.display = 'none'; }
+
+    function urunKaydet() {
+        let ad = document.getElementById('input-name').value;
+        let tarih = document.getElementById('input-date').value;
+        let select = document.getElementById('input-category');
+        let emoji = select.value;
+        let not = select.options[select.selectedIndex].getAttribute('data-desc') || ""; 
+        if(!ad) return alert("İsim giriniz");
+        urunler.unshift({id: Date.now(), ad, tarih, emoji, not});
+        verileriKaydet(); listeyiGuncelle(); modalKapat('modal-add');
+        document.getElementById('input-name').value = "";
+    }
+
+    function listeyiGuncelle() {
+        let div = document.getElementById('list-container'); div.innerHTML = "";
+        let bugun = new Date().toISOString().split('T')[0];
+        urunler.sort((a,b) => new Date(a.tarih) - new Date(b.tarih));
+        if(urunler.length === 0) div.innerHTML = `<p style='text-align:center;color:#999;margin-top:20px;'>${currentFridgeName} boş.</p>`;
+        
+        let now = new Date();
+        let todayDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
+        urunler.forEach((u, i) => {
+            let targetDate = new Date(u.tarih);
+            let diffTime = targetDate - todayDate;
+            let diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)); 
+            let styleClass = "color: #000;", durumMetni = "";
+
+            if (diffDays < 0) { styleClass = "status-red"; durumMetni = "Tarihi Geçmiş!"; } 
+            else if (diffDays === 0) { styleClass = "status-red"; durumMetni = "Son Gün!"; } 
+            else if (diffDays <= 7) { styleClass = "status-orange"; durumMetni = `${diffDays} gün kaldı`; } 
+            else { styleClass = "status-green"; durumMetni = `Taze (${u.tarih})`; }
+            
+            let ekBilgi = u.not ? `<br><span style="font-size:10px; color:#ff9500;">${u.not}</span>` : "";
+
+            div.innerHTML += `<div class="card"><div style="display:flex;align-items:center;"><span class="emoji">${u.emoji}</span><div class="info"><h3>${u.ad}</h3><p class="${styleClass}">${durumMetni}</p>${ekBilgi}</div></div><button onclick="sil(${i})" style="border:none;background:#ffe5e5;color:red;padding:5px 10px;border-radius:5px;">Sil</button></div>`;
+        });
+    }
+    
+    function sil(i) { if(confirm("Silinsin mi?")) { urunler.splice(i, 1); verileriKaydet(); listeyiGuncelle(); } }
+
+    function sekmeDegis(tab, btn) {
+        document.querySelectorAll('.content > div').forEach(d => d.classList.add('hidden'));
+        document.getElementById('view-' + tab).classList.remove('hidden');
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        if(tab === 'recipes') aiBaslat(); if(tab === 'shopping') aiAlisverisBaslat();
+    }
+
+    function qrKodUret() {
+        let isim = document.getElementById('fridge-name').value;
+        if(!isim) return alert("İsim girin!");
+        let uniqueId = "fridge_" + Date.now();
+        let qrData = JSON.stringify({ id: uniqueId, name: isim });
+        let apiUrl = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(qrData)}`;
+        let img = document.getElementById('generated-qr-img');
+        let link = document.getElementById('download-link');
+        img.src = apiUrl; img.style.display = "block"; link.href = apiUrl; link.style.display = "block";
+    }
+
+    function qrKamerayiAc() {
+        document.getElementById('qr-reader-container').style.display = 'flex';
+        html5QrcodeScanner = new Html5Qrcode("qr-reader");
+        html5QrcodeScanner.start({ facingMode: "environment" }, { fps: 10, qrbox: { width: 250, height: 250 } }, 
+        (decodedText) => {
+            html5QrcodeScanner.stop().then(() => {
+                document.getElementById('qr-reader-container').style.display = 'none';
+                html5QrcodeScanner.clear();
+            });
+            try {
+                let data = JSON.parse(decodedText);
+                if(data.id && data.name) { alert(`"${data.name}" bulundu!`); girisYap(data.id, data.name); } 
+                else { alert("Geçersiz QR."); }
+            } catch (e) { alert("Format tanınmadı."); }
+        }).catch(err => { alert("Kamera hatası (HTTPS gerekli)."); qrKamerayiKapat(); });
+    }
+
+    function qrKamerayiKapat() {
+        if(html5QrcodeScanner) html5QrcodeScanner.stop().then(()=>{html5QrcodeScanner.clear();});
+        document.getElementById('qr-reader-container').style.display = 'none';
+    }
+
+    // --- AI ---
+    async function aiBaslat(zorla = false) {
+        let c = document.getElementById('recipe-container'); if(c.innerHTML!==""&&!zorla)return;
+        document.getElementById('loading-recipes').classList.remove('hidden'); c.innerHTML="";
+        let m = urunler.map(u => u.ad).join(", ");
+        if(!m) { document.getElementById('loading-recipes').classList.add('hidden'); c.innerHTML="<p style='text-align:center'>Malzeme ekleyin.</p>"; return; }
+        try {
+            let r = await fetch(`https://text.pollinations.ai/${encodeURIComponent("Şefsin. Malzemeler: "+m+". 3 Türk yemeği. JSON: [{'ad':'Ad','emoji':'🍲','aciklama':'Kısa','malzemeler':'Malzemeler'}]")}?model=openai`);
+            let t = await r.text(); t = t.replace(/```json/g,"").replace(/```/g,"").trim();
+            if(t.includes("[")) t = t.substring(t.indexOf("["), t.lastIndexOf("]")+1);
+            let j = JSON.parse(t); if(!Array.isArray(j)) j=[j];
+            document.getElementById('loading-recipes').classList.add('hidden');
+            j.forEach(i=>{c.innerHTML+=`<div class="card" style="display:block;"><h3>${i.emoji||'🍲'} ${i.ad}</h3><p>${i.aciklama}</p><div style="background:#eee;padding:5px;font-size:11px;">${i.malzemeler}</div></div>`;});
+        } catch(e){document.getElementById('loading-recipes').classList.add('hidden');c.innerHTML="<p style='text-align:center'>Hata.</p>";}
+    }
+
+    async function aiAlisverisBaslat(zorla = false) {
+        let c = document.getElementById('shopping-container'); 
+        if(c.children.length > 1 && !zorla) return;
+        
+        document.getElementById('loading-shopping').classList.remove('hidden'); 
+        c.innerHTML="";
+        
+        let d = urunler.map(u => u.ad).join(", ");
+        
+        try {
+            let r = await fetch(`https://text.pollinations.ai/${encodeURIComponent("Asistansın. Dolap: "+d+". 5 eksik. JSON: [{'item':'Ad','reason':'Neden'}]")}?model=openai`);
+            let t = await r.text(); 
+            t = t.replace(/```json/g,"").replace(/```/g,"").trim();
+            if(t.includes("[")) t = t.substring(t.indexOf("["), t.lastIndexOf("]")+1);
+            let l = JSON.parse(t); 
+            if(!Array.isArray(l)) l=[l];
+            
+            document.getElementById('loading-shopping').classList.add('hidden');
+            
+            // FİLTRELEME: Zaten manuel listede olanları AI önermesin
+            let temizListe = l.filter(aiUrun => {
+                // Eğer manuel listede aynı isimde ürün varsa, bunu false döndür (çıkar)
+                return !alisverisListesi.some(manuelUrun => manuelUrun.text.toLowerCase() === aiUrun.item.toLowerCase());
+            });
+
+            if (temizListe.length === 0) {
+                c.innerHTML = "<p style='text-align:center;color:#ccc;font-size:13px;padding:15px;'>Listende her şey var, AI yeni bir şey bulamadı.</p>";
+            } else {
+                temizListe.forEach(i=>{
+                    c.innerHTML+=`
+                    <div class="shopping-item">
+                        <div>
+                            <span style="font-weight:600; display:block;">${i.item}</span>
+                            <span style="font-size:11px; color:#8e8e93;">${i.reason}</span>
+                        </div>
+                        <button class="ai-add-btn" onclick="alisverisEkle('${i.item}')">+ EKLE</button>
+                    </div>`;
+                });
+            }
+        } catch(e) {
+            document.getElementById('loading-shopping').classList.add('hidden');
+            c.innerHTML="<p style='text-align:center'>Hata.</p>";
+        }
+    }
+</script>
+</body>
+</html>
